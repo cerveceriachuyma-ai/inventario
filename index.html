@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Chuyma Bodega · v3.22</title>
+<title>Chuyma Bodega · v3.23</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&display=swap" rel="stylesheet">
@@ -68,6 +68,11 @@ header.top .marca{font-size:30px}
 .t-danger{background:var(--red-t);color:var(--red)}
 .t-warn{background:var(--warn-t);color:var(--warn)}
 .t-ok{background:var(--green-t);color:var(--green)}
+.bot-tot{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:12px 14px;background:var(--soft);border-bottom:1px solid var(--line)}
+.bot-tot h3{margin:0;font-size:18px}
+.bot-tot b{font-size:22px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.bot-grupo{margin-bottom:16px}
+.fila.alerta{background:var(--red-t)}
 .vacio{padding:40px 16px;text-align:center;color:var(--muted)}
 
 .cab{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin:4px 0 16px}
@@ -463,7 +468,7 @@ dialog .pie{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
 <div id="toast" hidden></div>
 
 <script>
-var APP_VERSION = "v3.22";
+var APP_VERSION = "v3.23";
 var FIREBASE_CONFIG = {
   apiKey: "AIzaSyBSaIzbcFiyTF1zy9_9Z97ZSPfL322xO24",
   authDomain: "inventariochuyma-da052.firebaseapp.com",
@@ -837,7 +842,7 @@ api.onAuth(function(user){
 
 /* ---------- Lista ---------- */
 function pintarChips(){
-  var h='<button class="chip'+(cat==='todas'?' on':'')+'" data-cat="todas" type="button">Todas</button>';
+  var h='<button class="chip'+(cat==='todas'?' on':'')+'" data-cat="todas" type="button">Todas</button><button class="chip'+(cat==='botellas'?' on':'')+'" data-cat="botellas" type="button">Botellas por caja</button>';
   Object.keys(CATS).forEach(function(k){h+='<button class="chip'+(cat===k?' on':'')+'" data-cat="'+k+'" type="button">'+CATS[k].n+'</button>'});
   $('#chips').innerHTML=h;
 }
@@ -847,10 +852,12 @@ var tBuscar;$('#buscar').addEventListener('input',function(){clearTimeout(tBusca
 function pintarLista(){
   var q=$('#buscar').value.trim().toLowerCase();
   var datos=inv.filter(function(i){
-    if(cat!=='todas'&&i.categoria!==cat)return false;
+    if(cat==='botellas'?!esBotella(i):cat!=='todas'&&i.categoria!==cat)return false;
     if(!q)return true;
     return [i.nombre,i.lote,i.codigoUnico,i.proveedor,i.documentoCompra,i.ubicacion].some(function(v){return String(v==null?'':v).toLowerCase().indexOf(q)>=0});
   }).map(function(i){return {i:i,a:alertasDe(i)}});
+  $('#lista').classList.toggle('lista',cat!=='botellas');
+  if(cat==='botellas'){pintarBotellas(datos.map(function(d){return d.i}),!!q);return}
   datos.sort(function(x,y){var px=x.a.some(function(a){return a[0]==='danger'})?0:x.a.length?1:2,py=y.a.some(function(a){return a[0]==='danger'})?0:y.a.length?1:2;return px-py||String(x.i.nombre||'').localeCompare(String(y.i.nombre||''),'es')});
   if(!datos.length){$('#lista').innerHTML='<div class="vacio">'+(inv.length?'Ningún insumo coincide con la búsqueda.':'Tu bodega está vacía. Presiona "Nuevo" para ingresar el primer insumo.')+'</div>';return}
   $('#lista').innerHTML=datos.map(function(d){
@@ -858,7 +865,28 @@ function pintarLista(){
     return '<button class="fila" type="button" data-id="'+esc(i.id)+'"><div><strong>'+esc(i.nombre||'(sin nombre)')+'</strong><small>'+esc(catN(i.categoria))+' · Lote '+esc(i.lote||'S/L')+(conCajas(i)?' · '+cajasDe(i).filter(function(c){return num(c.stock)>0}).length+' cajas':'')+(i.ubicacion?' · '+esc(i.ubicacion):'')+'</small></div><div class="der"><span class="cant'+(bajo?' rojo':'')+'">'+fmtN(i.stock)+' '+esc(uni(i))+'</span>'+d.a.map(function(a){return '<span class="tag t-'+a[0]+'">'+a[1]+'</span>'}).join('')+'</div></button>';
   }).join('');
 }
-$('#lista').addEventListener('click',function(e){var f=e.target.closest('[data-id]');if(f){cajaEscaneada=null;abrirPerfil(f.dataset.id)}});
+/* v3.23: stock de botellas junto (por formato) y dividido por caja. El total sale del stock de cada compra;
+   las cajas solo lo reparten, por eso ninguna botella se cuenta dos veces. */
+function pintarBotellas(items,filtrado){
+  if(!items.length){$('#lista').innerHTML='<div class="lista"><div class="vacio">'+(filtrado?'Ninguna botella coincide con la búsqueda.':'No hay botellas registradas. Se ingresan con "Nuevo", en Secos y gas, tipo Botellas.')+'</div></div>';return}
+  var gr={},total=0,sinCaja=0,nCajas=0;
+  items.forEach(function(i){var k=formatoDe(i)||i.nombre||'(sin nombre)';(gr[k]=gr[k]||[]).push(i);total+=num(i.stock)});
+  function compra(i){return esc(i.nombre||'(sin nombre)')+(i.lote&&i.lote!=='S/L'?' · Lote '+esc(i.lote):'')+(i.fechaIngreso?' · compra del '+fmtF(i.fechaIngreso):'')}
+  function fila(i,n,tit,sub,cant,mal){return '<button class="fila'+(mal?' alerta':'')+'" type="button" data-id="'+esc(i.id)+'"'+(n?' data-ncaja="'+n+'"':'')+'><div><strong>'+tit+'</strong><small>'+sub+'</small></div><div class="der"><span class="cant'+(mal?' rojo':'')+'">'+cant+'</span></div></button>'}
+  var h=Object.keys(gr).sort(function(a,b){return (mlDe(a)||0)-(mlDe(b)||0)||a.localeCompare(b,'es')}).map(function(k){
+    var its=gr[k].slice().sort(function(a,b){return String(a.fechaIngreso||'').localeCompare(String(b.fechaIngreso||''))}),st=0,filas='',alertas='',vacias=0;
+    its.forEach(function(i){
+      var cs=cajasDe(i),dif=r3(num(i.stock)-cs.reduce(function(x,c){return x+num(c.stock)},0));st+=num(i.stock);
+      cs.forEach(function(c){if(num(c.stock)<=0){vacias++;return}nCajas++;
+        filas+=fila(i,c.n,'Caja '+c.n+(c.ubicacion?' · '+esc(c.ubicacion):''),compra(i),fmtN(c.stock)+' un',false)});
+      if(dif>0){sinCaja+=dif;alertas+=fila(i,0,'Sin caja',compra(i)+(cs.length?' · las cajas no cuadran con el stock':' · toca aquí y luego "Editar" para repartirlas'),fmtN(dif)+' un',true)}
+      else if(dif<0)alertas+=fila(i,0,'Las cajas suman más que el stock',compra(i),fmtN(-dif)+' un de más',true);
+    });
+    return '<div class="lista bot-grupo"><div class="bot-tot"><h3>'+esc(k)+'</h3><b>'+fmtN(r3(st))+' un</b></div>'+alertas+filas+(vacias?'<p class="nota" style="padding:0 14px 10px">'+(vacias===1?'1 caja vacía no se muestra.':vacias+' cajas vacías no se muestran.')+'</p>':'')+(!alertas&&!filas&&!vacias?'<p class="nota" style="padding:0 14px 10px">Sin stock.</p>':'')+'</div>';
+  }).join('');
+  $('#lista').innerHTML='<div class="metricas"><div class="met"><span>'+(filtrado?'Botellas encontradas':'Total de botellas')+'</span><b>'+fmtN(r3(total))+'</b></div><div class="met"><span>Cajas con botellas</span><b>'+nCajas+'</b></div>'+(sinCaja>0?'<div class="met"><span>Botellas sin caja</span><b class="rojo">'+fmtN(r3(sinCaja))+'</b></div>':'')+'</div>'+h;
+}
+$('#lista').addEventListener('click',function(e){var f=e.target.closest('[data-id]');if(f){cajaEscaneada=f.dataset.ncaja?{id:f.dataset.id,n:+f.dataset.ncaja}:null;abrirPerfil(f.dataset.id)}});
 
 /* ---------- Insumos preparados para registrar (una vez) ---------- */
 var PENDIENTES=[
@@ -1099,7 +1127,8 @@ function pintarCajasForm(it){
   if(it&&conCajas(it)){formCajasModo='fijas';$('#f-cajas').innerHTML=cajasDe(it).map(function(c){return filaCaja(c,true)}).join('');$('#f-caja-mas').hidden=true;
     $('#f-cajas-nota').textContent='Las cantidades bajan solas al registrar usos. Aquí solo cambias la ubicación de cada caja.';$('#f-ubic').closest('div').hidden=true}
   else{formCajasModo=it?'repartir':'nueva';$('#f-cajas').innerHTML='';$('#f-caja-mas').hidden=false;
-    $('#f-cajas-nota').textContent=it?'Opcional. Reparte el stock actual ('+fmtN(it.stock)+' '+uni(it)+') en cajas: cada caja tendrá su etiqueta QR. Una compra por caja.':'Opcional. Si guardas esta compra en varias cajas, agrégalas aquí: cada caja tendrá su etiqueta QR. Una compra por caja.'}
+    $('#f-cajas-nota').textContent=it?'Opcional. Reparte el stock actual ('+fmtN(it.stock)+' '+uni(it)+') en cajas: cada caja tendrá su etiqueta QR. Una compra por caja.':'Obligatorio: indica en qué caja quedan las botellas y dónde está esa caja. Si usas varias, agrégalas aquí: cada una tendrá su etiqueta QR. Una compra por caja.';
+    if(!it)$('#f-cajas').innerHTML=filaCaja({n:1},false)}
   sumaCajas();
 }
 function sumaCajas(){var cs=cajasForm(),el=$('#f-cajas-suma');$('#f-ubic').closest('div').hidden=cs.length>0;
@@ -1116,7 +1145,7 @@ function abrirForm(id){
   var it=id?inv.find(function(i){return i.id===id}):null;actual=id;
   $('#f-titulo').textContent=it?'Editar insumo':'Nuevo insumo';
   $('#f-err').hidden=true;$('#f-eliminar').hidden=!it;$('#f-stock-box').hidden=!it;
-  var d=it||{categoria:cat!=='todas'?cat:'malta',unidadMedida:'kg',tipoDocumento:'Factura',fechaIngreso:hoy()};
+  var bot=cat==='botellas',d=it||{categoria:bot?'empaque':cat!=='todas'?cat:'malta',tipo:bot?'Botellas':'',unidadMedida:bot?'unidades':'kg',tipoDocumento:'Factura',fechaIngreso:hoy()};
   sel.value=CATS[d.categoria]?d.categoria:'malta';
   $('#f-nombre').value=d.nombre||'';$('#f-lote').value=(d.lote&&d.lote!=='S/L')?d.lote:'';$('#f-codigo').value=d.codigoUnico||'';
   $('#f-proveedor').value=d.proveedor||'';$('#f-tipodoc').value=d.tipoDocumento==='Boleta'?'Boleta':'Factura';$('#f-ndoc').value=d.documentoCompra||'';$('#f-notacompra').value=d.notaCompra||'';
@@ -1162,6 +1191,8 @@ $('#form-insumo').addEventListener('submit',function(e){
   var cf=$('#f-cajas-box').hidden?[]:cajasForm(),nuevasUb=[];
   /* filas en blanco (sin cantidad ni ubicación) se ignoran y las cajas se renumeran */
   if(formCajasModo!=='fijas'){cf=cf.filter(function(c){return c.cantidad>0||c.ubicacion});cf.forEach(function(c,i){c.n=i+1})}
+  /* v3.23: las botellas nuevas siempre se guardan en cajas; las ya registradas sin caja se pueden seguir editando */
+  if(formCajasModo==='nueva'&&!cf.length){err.textContent='Escribe en qué caja quedan las botellas: cantidad y ubicación.';err.hidden=false;return}
   if(cf.length){
     for(var k=0;k<cf.length;k++){var x=cf[k];
       if(!x.ubicacion){err.textContent='Elige la ubicación de la caja '+x.n+'.';err.hidden=false;return}
