@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Chuyma Bodega · v3.21</title>
+<title>Chuyma Bodega · v3.22</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&display=swap" rel="stylesheet">
@@ -48,6 +48,7 @@ label{display:block;font-size:13px;color:var(--muted);margin:0 0 4px}
 header.top{border-bottom:1px solid var(--line);background:#fff;position:sticky;top:0;z-index:20;padding-top:env(safe-area-inset-top,0)}
 header.top .wrap{display:flex;justify-content:space-between;align-items:center;gap:12px;padding-top:12px;padding-bottom:12px;flex-wrap:wrap}
 header.top .marca{font-size:30px}
+#b-inicio{margin-right:auto}
 .acciones{display:flex;gap:8px;flex-wrap:wrap}
 .barra{display:flex;gap:8px;margin-bottom:12px}
 .barra input{flex:1}
@@ -138,6 +139,8 @@ dialog .pie{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
 
 @media (max-width:600px){
  header.top .marca{font-size:26px}
+ #b-inicio{margin-right:0;margin-left:auto}
+ header.top:has(#b-inicio:not([hidden])) .ver{display:none}
  .acciones .btn{padding:8px 10px;font-size:14px}
  .cab h2{font-size:24px}
 }
@@ -170,6 +173,7 @@ dialog .pie{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
  <header class="top">
   <div class="wrap">
    <div><p class="marca">Chuyma bodega<span class="ver app-ver"></span></p><p id="resumen" class="sub"></p></div>
+   <button class="btn btn-a" id="b-inicio" type="button" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5M5.5 9.5V20h13V9.5"/></svg>Inicio</button>
    <div class="acciones">
     <button class="btn" id="b-batches" type="button">Batches</button>
     <button class="btn" id="b-cava" type="button">Cava</button>
@@ -459,7 +463,7 @@ dialog .pie{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
 <div id="toast" hidden></div>
 
 <script>
-var APP_VERSION = "v3.21";
+var APP_VERSION = "v3.22";
 var FIREBASE_CONFIG = {
   apiKey: "AIzaSyBSaIzbcFiyTF1zy9_9Z97ZSPfL322xO24",
   authDomain: "inventariochuyma-da052.firebaseapp.com",
@@ -759,16 +763,41 @@ document.addEventListener('visibilitychange',function(){if(document.hidden&&Date
 /* ---------- Navegación ---------- */
 function ver(v){
   ['lista','perfil','form','informe','batches','batch','bform','cava'].forEach(function(x){$('#v-'+x).hidden=(x!==v)});
-  vista=v;window.scrollTo(0,0);
+  vista=v;sinGuardar=false;$('#b-inicio').hidden=(v==='lista');window.scrollTo(0,0);sincHistorial();
 }
-document.addEventListener('click',function(e){
-  var v=e.target.closest('[data-volver]');
-  if(v){
-    if(v.dataset.volver==='bform'){if(batchEdit)abrirBatch(batchEdit);else abrirBatches()}
-    else if(vista==='batch')abrirBatches();
-    else if(vista==='form'&&actual)abrirPerfil(actual);else{actual=null;ver('lista')}
+function volver(){
+  if(vista==='bform'){if(batchEdit)abrirBatch(batchEdit);else abrirBatches()}
+  else if(vista==='batch')abrirBatches();
+  else if(vista==='form'&&actual)abrirPerfil(actual);else irInicio();
+}
+function irInicio(){actual=null;batchActual=null;ver('lista')}
+document.addEventListener('click',function(e){if(e.target.closest('[data-volver]'))volver()});
+
+/* v3.22: botón Inicio y botón atrás del navegador o del celular.
+   Cada sección ocupa en el historial tantos pasos como "Volver" necesita para llegar a la lista;
+   así "atrás" hace lo mismo que "Volver" y no saca de la app. */
+var sinGuardar=false,histOcupado=false;
+function nivel(){return vista==='lista'?0:vista==='form'?(actual?2:1):vista==='batch'?2:vista==='bform'?(batchEdit?3:2):1}
+function nivelHist(){return history.state&&history.state.nivel||0}
+function sincHistorial(){
+  if(histOcupado)return;
+  var n=nivel(),h=nivelHist();
+  if(n<h){histOcupado=true;history.go(n-h)}
+  else while(h<n)history.pushState({nivel:++h},'');
+}
+function salirSinGuardar(){return !sinGuardar||confirm('Tienes cambios sin guardar. ¿Salir igual?')}
+['#form-insumo','#form-batch'].forEach(function(f){['input','change'].forEach(function(t){$(f).addEventListener(t,function(){sinGuardar=true})})});
+$('#b-inicio').addEventListener('click',function(){if(salirSinGuardar())irInicio()});
+window.addEventListener('popstate',function(){
+  if(histOcupado){histOcupado=false;sincHistorial();return}
+  var h=nivelHist(),dlg=document.querySelector('dialog[open]');
+  if(h<nivel()){
+    if(dlg)dlg.close();
+    else if(salirSinGuardar()){histOcupado=true;while(nivel()>h)volver();histOcupado=false}
   }
+  sincHistorial();
 });
+sincHistorial();
 
 /* ---------- Login ---------- */
 $('#form-login').addEventListener('submit',function(e){
@@ -802,7 +831,7 @@ api.onAuth(function(user){
     });
     desBatches=api.vigilarBatches(function(d){var t=d.find(function(x){return x.id==='_tarifas'});tarifasViejas=t?t.valores:null;if(!tarifasNuevas)TARIFAS=Object.assign({},TARIFAS_DEF,tarifasViejas||{});d=d.filter(function(x){return x.id!=='_tarifas'});batches=d;batchesErr=false;revisarAvisoMant();if(vista==='batches')pintarBatches();if(vista==='cava')armarCava()},function(){batches=[];batchesErr=true;if(vista==='batches')pintarBatches()});
   }else{
-    inv=[];batches=[];cavaLotes=[];MANT={};cfgCargada=false;cfgErr=false;confirmadoHasta=0;$('#app').hidden=true;$('#login').hidden=false;
+    inv=[];batches=[];cavaLotes=[];MANT={};cfgCargada=false;cfgErr=false;confirmadoHasta=0;irInicio();$('#app').hidden=true;$('#login').hidden=false;
   }
 });
 
