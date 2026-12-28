@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Chuyma Bodega · v3.23</title>
+<title>Chuyma Bodega · v3.24</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&display=swap" rel="stylesheet">
@@ -48,7 +48,7 @@ label{display:block;font-size:13px;color:var(--muted);margin:0 0 4px}
 header.top{border-bottom:1px solid var(--line);background:#fff;position:sticky;top:0;z-index:20;padding-top:env(safe-area-inset-top,0)}
 header.top .wrap{display:flex;justify-content:space-between;align-items:center;gap:12px;padding-top:12px;padding-bottom:12px;flex-wrap:wrap}
 header.top .marca{font-size:30px}
-#b-inicio{margin-right:auto}
+.rapidos{display:flex;gap:8px;margin-right:auto}
 .acciones{display:flex;gap:8px;flex-wrap:wrap}
 .barra{display:flex;gap:8px;margin-bottom:12px}
 .barra input{flex:1}
@@ -144,8 +144,11 @@ dialog .pie{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
 
 @media (max-width:600px){
  header.top .marca{font-size:26px}
- #b-inicio{margin-right:0;margin-left:auto}
- header.top:has(#b-inicio:not([hidden])) .ver{display:none}
+ header.top .wrap{gap:8px 12px}
+ #b-salir{order:1;margin-left:auto}
+ .rapidos{order:2;width:100%;margin:0}
+ .rapidos .btn{flex:1}
+ header.top .acciones{order:3}
  .acciones .btn{padding:8px 10px;font-size:14px}
  .cab h2{font-size:24px}
 }
@@ -178,31 +181,34 @@ dialog .pie{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
  <header class="top">
   <div class="wrap">
    <div><p class="marca">Chuyma bodega<span class="ver app-ver"></span></p><p id="resumen" class="sub"></p></div>
-   <button class="btn btn-a" id="b-inicio" type="button" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5M5.5 9.5V20h13V9.5"/></svg>Inicio</button>
+   <div class="rapidos">
+    <button class="btn btn-a" id="b-inicio" type="button" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5M5.5 9.5V20h13V9.5"/></svg>Inicio</button>
+    <button class="btn btn-p" id="b-scan" type="button"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M4 12h16"/></svg>Escanear</button>
+   </div>
    <div class="acciones">
     <button class="btn" id="b-batches" type="button">Batches</button>
     <button class="btn" id="b-cava" type="button">Cava</button>
     <button class="btn" id="b-informe" type="button">Informe</button>
     <button class="btn" id="b-respaldo" type="button">Respaldo</button>
-    <button class="btn btn-link" id="b-salir" type="button">Salir</button>
    </div>
+   <button class="btn btn-link" id="b-salir" type="button">Salir</button>
   </div>
  </header>
 
  <main class="wrap">
+
+  <div id="scan" class="no-print" hidden>
+   <div id="lector"></div>
+   <p id="scan-msg" class="nota"></p>
+   <button class="btn" id="b-scan-cerrar" type="button" style="width:100%;margin-top:8px">Cerrar cámara</button>
+  </div>
 
   <div id="aviso-mant" class="costo-prev no-print" hidden style="margin:12px 0"><b>Hay mejoras de datos pendientes.</b> Ordenan tus registros para que la app sea más rápida y segura. No se borra nada sin respaldo. <button class="btn btn-a" type="button" id="b-mant" style="margin-left:6px">Revisar</button></div>
 
   <section id="v-lista">
    <div class="barra">
     <input id="buscar" type="search" placeholder="Buscar por nombre, lote, código, proveedor o ubicación" aria-label="Buscar insumo">
-    <button class="btn" id="b-scan" type="button">Escanear</button>
     <button class="btn btn-p" id="b-nuevo" type="button">Nuevo</button>
-   </div>
-   <div id="scan" hidden>
-    <div id="lector"></div>
-    <p id="scan-msg" class="nota"></p>
-    <button class="btn" id="b-scan-cerrar" type="button" style="width:100%;margin-top:8px">Cerrar cámara</button>
    </div>
    <div class="chips" id="chips" role="tablist"></div>
    <div id="pendientes"></div>
@@ -468,7 +474,7 @@ dialog .pie{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
 <div id="toast" hidden></div>
 
 <script>
-var APP_VERSION = "v3.23";
+var APP_VERSION = "v3.24";
 var FIREBASE_CONFIG = {
   apiKey: "AIzaSyBSaIzbcFiyTF1zy9_9Z97ZSPfL322xO24",
   authDomain: "inventariochuyma-da052.firebaseapp.com",
@@ -768,7 +774,7 @@ document.addEventListener('visibilitychange',function(){if(document.hidden&&Date
 /* ---------- Navegación ---------- */
 function ver(v){
   ['lista','perfil','form','informe','batches','batch','bform','cava'].forEach(function(x){$('#v-'+x).hidden=(x!==v)});
-  vista=v;sinGuardar=false;$('#b-inicio').hidden=(v==='lista');window.scrollTo(0,0);sincHistorial();
+  vista=v;sinGuardar=false;if(escaneando)cerrarScanner();$('#b-inicio').hidden=(v==='lista');window.scrollTo(0,0);sincHistorial();
 }
 function volver(){
   if(vista==='bform'){if(batchEdit)abrirBatch(batchEdit);else abrirBatches()}
@@ -1315,25 +1321,29 @@ $('#et-guardar').addEventListener('click',function(){
 });
 
 /* ---------- Escáner ---------- */
-var scanner=null,escaneando=false,leido=false;
+/* v3.24: el botón está en la barra fija, disponible en todas las secciones. 'turnoScan' descarta una cámara
+   que termina de abrirse cuando la persona ya la cerró o cambió de sección. */
+var scanner=null,escaneando=false,leido=false,turnoScan=0;
 function cargarScript(src){return new Promise(function(ok,no){var s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=no;document.head.appendChild(s)})}
 $('#b-scan').addEventListener('click',function(){
-  if(escaneando)return;$('#scan').hidden=false;$('#scan-msg').textContent='Abriendo la cámara…';leido=false;
+  if(escaneando||!salirSinGuardar())return;var turno=++turnoScan,sc=null;escaneando=true;$('#scan').hidden=false;window.scrollTo(0,0);$('#scan-msg').textContent='Abriendo la cámara…';leido=false;
   (window.Html5Qrcode?Promise.resolve():cargarScript('https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js')).then(function(){
-    scanner=new Html5Qrcode('lector');escaneando=true;
-    return scanner.start({facingMode:'environment'},{fps:10,qrbox:220},function(txt){
-      if(leido)return;leido=true;var c=txt.trim();
+    if(turno!==turnoScan)return;
+    sc=scanner=new Html5Qrcode('lector');
+    return sc.start({facingMode:'environment'},{fps:10,qrbox:220},function(txt){
+      if(leido||turno!==turnoScan)return;leido=true;var c=txt.trim();
       cerrarScanner().then(function(){var m=c.match(/^(.+)\/(\d+)$/),cod=m?m[1]:c,n=m?+m[2]:0;
         var it=inv.find(function(i){return i.codigoUnico===cod||i.id===cod});if(!it){toast('El código '+c+' no corresponde a ningún insumo.');return}
         var cj=n?cajaN(it,n):null;cajaEscaneada=cj?{id:it.id,n:n}:null;abrirPerfil(it.id);
         if(cj)toast('Caja '+n+(cj.ubicacion?' · '+cj.ubicacion:'')+' · quedan '+fmtN(cj.stock));else if(n)toast('Esa caja ya no existe en este insumo.')});
     },function(){});
-  }).then(function(){$('#scan-msg').textContent='Apunta al código QR de la etiqueta.'})
-  .catch(function(){escaneando=false;$('#scan-msg').textContent='No se pudo abrir la cámara. Revisa que el navegador tenga permiso para usarla.'});
+  }).then(function(){if(turno!==turnoScan){if(sc)return apagar(sc);return}$('#scan-msg').textContent='Apunta al código QR de la etiqueta.'})
+  .catch(function(){if(turno!==turnoScan)return;escaneando=false;$('#scan-msg').textContent='No se pudo abrir la cámara. Revisa que el navegador tenga permiso para usarla.'});
 });
+function apagar(sc){return Promise.resolve().then(function(){return sc.stop()}).then(function(){sc.clear()}).catch(function(){})}
 function cerrarScanner(){
-  var p=(scanner&&escaneando)?scanner.stop().catch(function(){}):Promise.resolve();
-  return p.then(function(){try{scanner&&scanner.clear()}catch(e){}escaneando=false;$('#scan').hidden=true});
+  var sc=scanner;turnoScan++;scanner=null;escaneando=false;$('#scan').hidden=true;
+  return sc?apagar(sc):Promise.resolve();
 }
 $('#b-scan-cerrar').addEventListener('click',cerrarScanner);
 
